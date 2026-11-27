@@ -71,6 +71,12 @@ int main(int argc, char* argv[]) {
             pos = msg.find('\n');
         }
     }
+    if ( !msg.empty() && n == 0 ) {
+        auto message = parse_sbs(msg);
+        if (!message) { ++nopt; }
+        else { ++ msgCount; }
+
+    }
 
     if (n == -1) { std::perror("recv"); }
 
