@@ -10,13 +10,40 @@
 #include <charconv>
 #include <string_view>
 #include "sbs.hpp"
+#include <chrono> 
+#include <wire/wire.hpp>
 
+namespace {
 
+bool publish(int fd, const sockaddr_in& dest, std::uint64_t& sequenceNumber, const SbsMessage& message) {
+    Header header;
+    header.sequenceNumber = sequenceNumber;
+
+    auto sinceEpoch = std::chrono::steady_clock::now().time_since_epoch();
+    auto sinceEpochNanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(sinceEpoch);
+
+    header.timestamp = sinceEpochNanoseconds.count();
+    header.messageType = static_cast<std::uint8_t>(message.transmission);
+    header.version = kVersion;
+
+    auto packet = encode(&header, &message);
+
+    auto bytes = sendto(fd, packet.data(), packet.size(), 0, reinterpret_cast<const sockaddr*> (&dest), sizeof(dest));
+    if (bytes == -1) {
+        std::perror("sendto");
+        return false;
+    }
+
+    ++sequenceNumber;
+    return true;
+}
+
+}
 
 int main(int argc, char* argv[]) {
 
-    if (argc != 3) {
-        std::cerr << "usage: publisher <ip> <port>\n";
+    if (argc != 5) {
+        std::cerr << "usage: publisher <ip> <port> <destination ip> <destination port>\n";
         return 1;
     }
 
@@ -53,6 +80,34 @@ int main(int argc, char* argv[]) {
     std::string msg;
     long nopt {};
     long msgCount {};
+    
+    uint64_t sequenceNumber {};
+    
+
+
+    // UDP socket creation 
+    
+    auto fdUDP = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fdUDP == -1) {
+        std::perror("UDP socket");
+        return 1;
+    }
+    const char* udpPortEnd = argv[4] + std::strlen(argv[4]);
+    std::uint16_t udpPort {};
+    auto [udpPtr, udpEc] = std::from_chars(argv[4], udpPortEnd, udpPort);
+    if (udpEc != std::errc{} || udpPtr != udpPortEnd) {
+        std::cerr << "invalid UDP port: " << argv[4] << '\n';
+        return 1;
+    }
+
+    sockaddr_in UDPdest {};
+    UDPdest.sin_family = AF_INET;
+    UDPdest.sin_port = htons(udpPort);
+    
+    if (inet_pton(AF_INET, argv[3], &UDPdest.sin_addr) <= 0) {
+        std::cerr << "invalid UDP address: " << argv[3] << '\n';
+        return 1;
+    }
 
     while ( true ) {
         n = recv(fd, buffer, sizeof(buffer) , 0);
@@ -65,17 +120,23 @@ int main(int argc, char* argv[]) {
             auto line = msg.substr( 0, pos );
             auto message =  parse_sbs(line);
             if (!message) { ++nopt; }
-            else { ++msgCount; }
+            else {
+                ++msgCount;
+                if (!publish(fdUDP, UDPdest, sequenceNumber, *message)) { return 1; }
+            }
 
             msg.erase(0, pos + 1);
+
             pos = msg.find('\n');
         }
     }
     if ( !msg.empty() && n == 0 ) {
         auto message = parse_sbs(msg);
         if (!message) { ++nopt; }
-        else { ++ msgCount; }
-
+        else {
+            ++msgCount;
+            if (!publish(fdUDP, UDPdest, sequenceNumber, *message)) { return 1; }
+        }
     }
 
     if (n == -1) { std::perror("recv"); }
@@ -85,4 +146,5 @@ int main(int argc, char* argv[]) {
               << "total:  " << msgCount + nopt << '\n';
 
     close(fd);
+    close(fdUDP);
 }
