@@ -3,9 +3,12 @@ project(airtrack LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+
 add_compile_options(-Wall -Wextra -Wpedantic)
 
-add_library(airtrack_core src/sbs.cpp)
+add_library(airtrack_core src/sbs.cpp src/wire/wire.cpp)
 target_include_directories(airtrack_core PUBLIC src)
 
 add_executable(udp_sender src/udp_sender.cpp)
@@ -25,7 +28,7 @@ FetchContent_MakeAvailable(googletest)
 enable_testing()
 include(GoogleTest)
 
-add_executable(airtrack_tests tests/sbs_test.cpp)
+add_executable(airtrack_tests tests/sbs_test.cpp tests/wire_test.cpp)
 target_link_libraries(airtrack_tests PRIVATE airtrack_core GTest::gtest_main)
 target_compile_definitions(airtrack_tests PRIVATE
     SBS_SAMPLE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/sample.sbs")
