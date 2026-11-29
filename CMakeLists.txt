@@ -28,7 +28,7 @@ FetchContent_MakeAvailable(googletest)
 enable_testing()
 include(GoogleTest)
 
-add_executable(airtrack_tests tests/sbs_test.cpp tests/wire_test.cpp)
+add_executable(airtrack_tests tests/sbs_test.cpp tests/wire_test.cpp tests/history_test.cpp)
 target_link_libraries(airtrack_tests PRIVATE airtrack_core GTest::gtest_main)
 target_compile_definitions(airtrack_tests PRIVATE
     SBS_SAMPLE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/sample.sbs")

@@ -12,10 +12,11 @@
 #include "sbs.hpp"
 #include <chrono> 
 #include <wire/wire.hpp>
+#include "historyBuffer/historyBuffer.hpp"
 
 namespace {
 
-bool publish(int fd, const sockaddr_in& dest, std::uint64_t& sequenceNumber, const SbsMessage& message) {
+bool publish(int fd, const sockaddr_in& dest, std::uint64_t& sequenceNumber, const SbsMessage& message, HistoryBuffer& history) {
     Header header;
     header.sequenceNumber = sequenceNumber;
 
@@ -33,6 +34,8 @@ bool publish(int fd, const sockaddr_in& dest, std::uint64_t& sequenceNumber, con
         std::perror("sendto");
         return false;
     }
+
+    history.store( sequenceNumber, packet);
 
     ++sequenceNumber;
     return true;
@@ -109,6 +112,8 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    HistoryBuffer history(65536);
+
     while ( true ) {
         n = recv(fd, buffer, sizeof(buffer) , 0);
         if ( n <= 0 ) { break; }
@@ -122,7 +127,7 @@ int main(int argc, char* argv[]) {
             if (!message) { ++nopt; }
             else {
                 ++msgCount;
-                if (!publish(fdUDP, UDPdest, sequenceNumber, *message)) { return 1; }
+                if (!publish(fdUDP, UDPdest, sequenceNumber, *message, history)) { return 1; }
             }
 
             msg.erase(0, pos + 1);
@@ -135,7 +140,7 @@ int main(int argc, char* argv[]) {
         if (!message) { ++nopt; }
         else {
             ++msgCount;
-            if (!publish(fdUDP, UDPdest, sequenceNumber, *message)) { return 1; }
+            if (!publish(fdUDP, UDPdest, sequenceNumber, *message, history)) { return 1; }
         }
     }
 
