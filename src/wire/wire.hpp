@@ -28,3 +28,18 @@ struct Packet {
 
 std::array<std::uint8_t, kPacketSize> encode(const Header* header, const SbsMessage* msg);
 std::optional<Packet> decode(std::span<const std::uint8_t> bytes);
+
+
+inline constexpr std::size_t kResendRequestSize = 10;
+inline constexpr std::size_t kResendCountSize = 2;
+
+struct ResendRequest {
+    std::uint64_t SN {};
+    std::uint16_t count {};
+};
+
+
+std::array<std::uint8_t, kResendRequestSize> encode_resend_request(const ResendRequest& );
+std::optional<ResendRequest> decode_resend_request(std::span<const std::uint8_t>);
+
+

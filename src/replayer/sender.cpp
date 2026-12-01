@@ -54,28 +54,34 @@ int main(int argc, char* argv[])
 
     if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, ptr, sizeof(val)) == -1) {
         std::perror("setsockopt");
+        close(fd);
         return 1;
     }
 
     if (bind(fd, reinterpret_cast<const sockaddr*> (&dest), sizeof(dest)) == -1) {
         std::perror("bind");
+        close(fd);
         return 1;
     }
 
     if (listen(fd, 1) == -1) {
         std::perror("listen");
+        close(fd);
         return 1;
     }
 
     int client = accept(fd, nullptr, nullptr);
     if (client == -1) {
         std::perror("accept");
+        close(fd);
         return 1;
     }
 
     std::ifstream infile(argv[1]);
     if (!infile) {
         std::perror(argv[1]);
+        close(client);
+        close(fd);
         return 1;
     }
 
@@ -106,6 +112,8 @@ int main(int argc, char* argv[])
             auto bytes = send(client, line.data() + sent , line.size() - sent, 0);
             if (bytes == -1) {
                 std::perror("send");
+                close(client);
+                close(fd);
                 return 1;
             }
 

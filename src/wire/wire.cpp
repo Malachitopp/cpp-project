@@ -31,12 +31,12 @@ constexpr std::size_t kCallsignSize = 8;
 constexpr std::size_t kSquawkDigits = 4;
 constexpr double kDegreeScale = 1e7;
 
-void write_u16(std::array<std::uint8_t, kPacketSize>& packet, std::size_t& offset, std::uint16_t value) {
+void write_u16(std::span<std::uint8_t> packet, std::size_t& offset, std::uint16_t value) {
     packet[offset] = value >> 8; 
     packet[offset +1] = value & 0xff;
     offset += 2;
 }
-void write_u32(std::array<std::uint8_t, kPacketSize>& packet, std::size_t& offset, std::uint32_t value) {
+void write_u32(std::span<std::uint8_t> packet, std::size_t& offset, std::uint32_t value) {
     packet[offset] = value >> 24;
     packet[offset + 1] = (value >> 16) & 0xff;
     packet[offset + 2] = (value >> 8) & 0xff; 
@@ -44,7 +44,7 @@ void write_u32(std::array<std::uint8_t, kPacketSize>& packet, std::size_t& offse
     offset += 4;
 }
 
-void write_u64(std::array<std::uint8_t, kPacketSize>& packet, std::size_t& offset, std::uint64_t value) {
+void write_u64(std::span<std::uint8_t> packet, std::size_t& offset, std::uint64_t value) {
     packet[offset] = value >> 56;
     packet[offset + 1] = (value >> 48) & 0xff;
     packet[offset+2] = (value >> 40) & 0xff;
@@ -261,4 +261,31 @@ std::optional<Packet> decode(std::span<const std::uint8_t> bytes) {
 
 }
 
+ 
+
+// ----------------------------------------------------------------------------------
+//
+//
+
+std::array<std::uint8_t, kResendRequestSize> encode_resend_request(const ResendRequest& request) {
+    std::array<std::uint8_t, kResendRequestSize> packet {};
+    size_t offset {};
     
+    write_u64(packet,offset,request.SN);
+    write_u16(packet, offset, request.count);
+
+    return packet;
+}
+
+std::optional<ResendRequest> decode_resend_request(std::span<const std::uint8_t> bytes) {
+    if (bytes.size_bytes() != kResendRequestSize) { return std::nullopt; }
+
+    ResendRequest output {};
+    size_t offset {};
+
+    output.SN = read_u64(offset, bytes);
+    output.count = read_u16(offset, bytes);
+
+    return output;
+}
+
