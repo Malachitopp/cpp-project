@@ -238,7 +238,7 @@ int main(int argc, char* argv[]) {
 
                 pos = msg.find('\n');
                 }
-           
+            // new fd wants to connect to epoll  
             } else if (events[i].data.fd == ResendFD ) {
                 int ResendClient = accept(ResendFD, nullptr, nullptr);
                 if (ResendClient == -1) {
